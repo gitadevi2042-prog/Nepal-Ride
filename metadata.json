@@ -1,0 +1,6 @@
+{
+  "name": "Nepal Ride",
+  "description": "PROJECT RIDE NEPAL - Customer ride-booking web app with live GPS, Google Maps, real-time Firestore tracking, E2EE driver chat, AI assistant, and English/Nepali voice translator.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'phone', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'role', 'isActive', 'publicKey', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.phone is string && data.phone.size() <= 30
+        && data.role == 'customer'
+        && data.isActive is bool
+        && (!('publicKey' in data) || (data.publicKey is string && data.publicKey.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRide(data) {
+      return data.keys().hasAll([
+          'rideId', 'customerId', 'driverId', 'pickupAddress', 'pickupLat', 'pickupLng',
+          'destinationAddress', 'destinationLat', 'destinationLng', 'vehicleType',
+          'customerOfferNPR', 'agreedFareNPR', 'status', 'customerNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'rideId', 'customerId', 'driverId', 'pickupAddress', 'pickupLat', 'pickupLng',
+          'destinationAddress', 'destinationLat', 'destinationLng', 'vehicleType',
+          'customerOfferNPR', 'agreedFareNPR', 'status', 'scheduledAt', 'customerNote',
+          'driverRating', 'reviewComment', 'tipAmountNPR', 'ratedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.rideId)
+        && isValidId(data.customerId)
+        && (data.driverId == null || isValidId(data.driverId))
+        && data.pickupAddress is string && data.pickupAddress.size() >= 1 && data.pickupAddress.size() <= 300
+        && data.pickupLat is number && data.pickupLat >= -90 && data.pickupLat <= 90
+        && data.pickupLng is number && data.pickupLng >= -180 && data.pickupLng <= 180
+        && data.destinationAddress is string && data.destinationAddress.size() >= 1 && data.destinationAddress.size() <= 300
+        && data.destinationLat is number && data.destinationLat >= -90 && data.destinationLat <= 90
+        && data.destinationLng is number && data.destinationLng >= -180 && data.destinationLng <= 180
+        && data.vehicleType in ['bike', 'car']
+        && data.customerOfferNPR is number && data.customerOfferNPR > 0 && data.customerOfferNPR <= 100000
+        && (data.agreedFareNPR == null || (data.agreedFareNPR is number && data.agreedFareNPR > 0 && data.agreedFareNPR <= 100000))
+        && data.status in ['scheduled', 'searching', 'accepted', 'driver_arriving', 'in_progress', 'completed', 'cancelled']
+        && (!('scheduledAt' in data) || data.scheduledAt == null || data.scheduledAt is timestamp)
+        && (data.status != 'scheduled' || ('scheduledAt' in data && data.scheduledAt is timestamp))
+        && data.customerNote is string && data.customerNote.size() <= 500
+        && (!('driverRating' in data) || data.driverRating == null || (data.driverRating is number && data.driverRating >= 1 && data.driverRating <= 5))
+        && (!('reviewComment' in data) || data.reviewComment == null || (data.reviewComment is string && data.reviewComment.size() <= 500))
+        && (!('tipAmountNPR' in data) || data.tipAmountNPR == null || (data.tipAmountNPR is number && data.tipAmountNPR >= 0 && data.tipAmountNPR <= 50000))
+        && (!('ratedAt' in data) || data.ratedAt == null || data.ratedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRideMessage(data) {
+      return data.keys().hasAll(['messageId', 'senderId', 'ciphertext', 'iv', 'senderPublicKey', 'algorithm', 'createdAt'])
+        && data.keys().hasOnly(['messageId', 'senderId', 'ciphertext', 'iv', 'senderPublicKey', 'algorithm', 'createdAt'])
+        && isValidId(data.messageId)
+        && isValidId(data.senderId)
+        && data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 4096
+        && data.iv is string && data.iv.size() >= 1 && data.iv.size() <= 128
+        && data.senderPublicKey is string && data.senderPublicKey.size() >= 1 && data.senderPublicKey.size() <= 512
+        && data.algorithm == 'ECDH-P256-AES-256-GCM'
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: users/{uid} ---
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUser(incoming())
+        && incoming().uid == uid
+        && incoming().role == 'customer'
+        && incoming().isActive == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().isActive == existing().isActive
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'publicKey', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Collection: drivers/{uid} ---
+    // Managed by Driver App & Admin Dashboard; Customer App may only fetch a known matched driver document.
+    match /drivers/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // --- Collection: rides/{rideId} ---
+    match /rides/{rideId} {
+      allow get: if isSignedIn()
+        && isValidId(rideId)
+        && (existing().customerId == request.auth.uid || existing().driverId == request.auth.uid);
+      allow list: if isSignedIn()
+        && existing().customerId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(rideId)
+        && isValidRide(incoming())
+        && incoming().rideId == rideId
+        && incoming().customerId == request.auth.uid
+        && incoming().driverId == null
+        && incoming().agreedFareNPR == null
+        && (!('driverRating' in incoming()) || incoming().driverRating == null)
+        && (!('reviewComment' in incoming()) || incoming().reviewComment == null)
+        && (!('tipAmountNPR' in incoming()) || incoming().tipAmountNPR == null)
+        && (!('ratedAt' in incoming()) || incoming().ratedAt == null)
+        && (
+          (incoming().status == 'searching' && (!('scheduledAt' in incoming()) || incoming().scheduledAt == null))
+          || (
+            incoming().status == 'scheduled'
+            && 'scheduledAt' in incoming()
+            && incoming().scheduledAt is timestamp
+            && incoming().scheduledAt > request.time
+          )
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(rideId)
+        && isValidRide(incoming())
+        && existing().status != 'cancelled'
+        && incoming().rideId == existing().rideId
+        && incoming().customerId == existing().customerId
+        && incoming().driverId == existing().driverId
+        && incoming().agreedFareNPR == existing().agreedFareNPR
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().customerId == request.auth.uid
+        && (
+          // Action 1: Customer cancels while searching or scheduled
+          (
+            existing().status in ['searching', 'scheduled']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          // Action 2: Customer dispatches a scheduled ride immediately
+          || (
+            existing().status == 'scheduled'
+            && incoming().status == 'searching'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          // Action 3: Customer reschedules a scheduled ride to a new future timestamp
+          || (
+            existing().status == 'scheduled'
+            && incoming().status == 'scheduled'
+            && 'scheduledAt' in incoming()
+            && incoming().scheduledAt is timestamp
+            && incoming().scheduledAt > request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['scheduledAt', 'updatedAt'])
+          )
+          // Action 4: Customer submits one-time rating, review comment, and tip on a completed ride
+          || (
+            existing().status == 'completed'
+            && incoming().status == 'completed'
+            && (!('driverRating' in existing()) || existing().driverRating == null)
+            && 'driverRating' in incoming()
+            && incoming().driverRating is number
+            && incoming().driverRating >= 1
+            && incoming().driverRating <= 5
+            && (!('reviewComment' in incoming()) || incoming().reviewComment == null || (incoming().reviewComment is string && incoming().reviewComment.size() <= 500))
+            && (!('tipAmountNPR' in incoming()) || incoming().tipAmountNPR == null || (incoming().tipAmountNPR is number && incoming().tipAmountNPR >= 0 && incoming().tipAmountNPR <= 50000))
+            && 'ratedAt' in incoming()
+            && incoming().ratedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['driverRating', 'reviewComment', 'tipAmountNPR', 'ratedAt', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+
+      // --- Subcollection: rides/{rideId}/messages/{messageId} ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidId(rideId)
+          && isValidId(messageId)
+          && (
+            get(/databases/$(database)/documents/rides/$(rideId)).data.customerId == request.auth.uid
+            || get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid
+          );
+        allow list: if isSignedIn()
+          && isValidId(rideId)
+          && (
+            get(/databases/$(database)/documents/rides/$(rideId)).data.customerId == request.auth.uid
+            || get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid
+          );
+        allow create: if isSignedIn()
+          && isValidId(rideId)
+          && isValidId(messageId)
+          && isValidRideMessage(incoming())
+          && incoming().messageId == messageId
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/rides/$(rideId))
+          && get(/databases/$(database)/documents/rides/$(rideId)).data.driverId != null
+          && get(/databases/$(database)/documents/rides/$(rideId)).data.status in ['accepted', 'driver_arriving', 'in_progress']
+          && (
+            get(/databases/$(database)/documents/rides/$(rideId)).data.customerId == request.auth.uid
+            || get(/databases/$(database)/documents/rides/$(rideId)).data.driverId == request.auth.uid
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

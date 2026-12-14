@@ -1,0 +1,308 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered Nepal Ride customer profile stored at users/{uid}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Customer full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Customer email address."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "description": "Customer contact phone number in Nepal."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer"],
+          "description": "Fixed role identifier for Customer App accounts."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the customer account is active."
+        },
+        "publicKey": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 512,
+          "description": "Base64-encoded ECDH P-256 SPKI public key for E2EE ride chat."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "name", "email", "phone", "role", "isActive", "createdAt", "updatedAt"]
+    },
+    "Ride": {
+      "title": "Ride",
+      "description": "Shared ride request and lifecycle document at rides/{rideId}.",
+      "type": "object",
+      "properties": {
+        "rideId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique ride document ID."
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated customer UID."
+        },
+        "driverId": {
+          "type": "string",
+          "description": "Assigned driver UID (null until accepted by a driver)."
+        },
+        "pickupAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Pickup address or landmark in Nepal."
+        },
+        "pickupLat": {
+          "type": "number",
+          "description": "Pickup latitude (-90 to 90)."
+        },
+        "pickupLng": {
+          "type": "number",
+          "description": "Pickup longitude (-180 to 180)."
+        },
+        "destinationAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Destination address or landmark."
+        },
+        "destinationLat": {
+          "type": "number",
+          "description": "Destination latitude (-90 to 90)."
+        },
+        "destinationLng": {
+          "type": "number",
+          "description": "Destination longitude (-180 to 180)."
+        },
+        "vehicleType": {
+          "type": "string",
+          "enum": ["bike", "car"],
+          "description": "Requested vehicle category."
+        },
+        "customerOfferNPR": {
+          "type": "number",
+          "description": "Customer fare offer in Nepalese Rupees (NPR)."
+        },
+        "agreedFareNPR": {
+          "type": "number",
+          "description": "Final agreed fare in NPR (null initially until driver accepts)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "searching", "accepted", "driver_arriving", "in_progress", "completed", "cancelled"],
+          "description": "Current real-time ride lifecycle status."
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Future pickup timestamp for scheduled rides (null for immediate rides)."
+        },
+        "customerNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional pickup instructions or note for driver."
+        },
+        "driverRating": {
+          "type": "number",
+          "description": "Customer 1-5 star driver rating submitted after ride completion."
+        },
+        "reviewComment": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional customer review comment submitted after ride completion."
+        },
+        "tipAmountNPR": {
+          "type": "number",
+          "description": "Optional driver tip amount in NPR submitted after ride completion."
+        },
+        "ratedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when customer submitted rating and tip."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of ride creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status update."
+        }
+      },
+      "required": [
+        "rideId",
+        "customerId",
+        "driverId",
+        "pickupAddress",
+        "pickupLat",
+        "pickupLng",
+        "destinationAddress",
+        "destinationLat",
+        "destinationLng",
+        "vehicleType",
+        "customerOfferNPR",
+        "agreedFareNPR",
+        "status",
+        "scheduledAt",
+        "customerNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Read-only driver profile managed by Driver App and Admin Dashboard at drivers/{uid}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Driver UID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Driver display name."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Driver contact phone number."
+        },
+        "vehicleType": {
+          "type": "string",
+          "enum": ["bike", "car"],
+          "description": "Driver vehicle category."
+        },
+        "vehicleNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Vehicle registration plate number."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Driver average rating."
+        },
+        "publicKey": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 512,
+          "description": "Driver ECDH P-256 SPKI public key for E2EE ride chat."
+        }
+      },
+      "required": ["uid", "name", "phone", "vehicleType", "vehicleNumber"]
+    },
+    "RideMessage": {
+      "title": "RideMessage",
+      "description": "End-to-end encrypted chat message stored at rides/{rideId}/messages/{messageId}.",
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique message ID."
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated sender UID."
+        },
+        "ciphertext": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Base64 AES-256-GCM ciphertext."
+        },
+        "iv": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Base64 96-bit initialization vector."
+        },
+        "senderPublicKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Base64 ECDH P-256 SPKI public key of sender."
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": ["ECDH-P256-AES-256-GCM"],
+          "description": "Cryptographic cipher suite identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message delivery."
+        }
+      },
+      "required": ["messageId", "senderId", "ciphertext", "iv", "senderPublicKey", "algorithm", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Customer user accounts and E2EE public keys."
+    },
+    "/rides/{rideId}": {
+      "schema": { "$ref": "#/entities/Ride" },
+      "description": "Shared ride requests and real-time lifecycle state."
+    },
+    "/drivers/{uid}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Driver profiles managed by Driver App and Admin Dashboard (read-only for customers on matched rides)."
+    },
+    "/rides/{rideId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RideMessage" },
+      "description": "End-to-end encrypted ride chat subcollection."
+    }
+  }
+}
